@@ -1,7 +1,7 @@
 # Celestia roadmap 2027 (proposal)
 
-Status: **direction A approved by the owner, 2026-12-25.** Milestones and calendar are still a
-proposal. [`roadmap.md`](roadmap.md) stays the plan until the owner approves this whole document.
+Status: **approved by the owner, 2026-12-25.** The exam windows in §7 are placeholders until the owner
+sends the real dates. [`roadmap.md`](roadmap.md) is pointed here in task M0-10.
 Research and sources: [`ai-landscape.md`](ai-landscape.md).
 
 Revision 2 (2026-12-25, owner's requests):
