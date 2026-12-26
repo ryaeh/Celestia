@@ -46,7 +46,11 @@ class FakeMem:
         return {"results": [r for r in self.rows.values() if r["user_id"] == uid][:top_k]}
 
     def search(self, query, *, filters, top_k=20):
-        return self.get_all(filters=filters, top_k=top_k)
+        rows = self.get_all(filters=filters, top_k=len(self.rows))["results"]
+        for key, cond in filters.items():
+            if isinstance(cond, dict):  # only {"ne": x}; like Chroma, a missing key matches
+                rows = [r for r in rows if key not in r["metadata"] or r["metadata"][key] != cond["ne"]]
+        return {"results": rows[:top_k]}
 
     def update(self, memory_id, text):
         self.rows[memory_id]["memory"] = text
@@ -65,6 +69,17 @@ def mem(monkeypatch):
     # Recall-stat side effects are irrelevant here.
     monkeypatch.setattr("skills.memory.ranking.bump_recall", lambda *a, **k: None, raising=False)
     return fake
+
+
+def test_quarantined_matches_do_not_crowd_out_trusted_ones(mem) -> None:
+    for i in range(70):
+        store.add(f"planted {i}", "u", origin="tool:fetch_page", untrusted=True)
+    store.add("trusted", "u", origin="user")
+    mem.add("old entry without the key", "u", {"kind": "fact"})
+
+    assert [e["text"] for e in store.search("q", "u", limit=6)] == ["trusted", "old entry without the key"]
+    raw = store.search("q", "u", limit=6, include_quarantined=True)
+    assert len(raw) == 6 and all(e["quarantined"] for e in raw)
 
 
 def _meta(fake: FakeMem) -> list[dict]:

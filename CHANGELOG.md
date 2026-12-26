@@ -23,7 +23,8 @@ Roadmap for upcoming work: [`docs/project/roadmap.md`](docs/project/roadmap.md).
 - **Memory reads ignored their limit.** mem0 2.x silently drops `limit=` and returns
   its default of 20, so the Memory page, edit/delete/approve and the decay sweep
   saw at most 20 entries, and chat recall ranked up to 20 hits instead of 6. Reads
-  now pass `top_k=`.
+  now pass `top_k=`, and chat recall filters quarantined entries out in the query
+  so they can't use up the 6 slots.
 
 ### Security
 - **mem0 telemetry is off by default.** mem0 reports usage to PostHog unless

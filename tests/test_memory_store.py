@@ -149,7 +149,28 @@ def test_reads_scope_by_filters_not_top_level_user_id(mock_mem):
     search_json("anything", "test_user")
     for call in (mock_mem.get_all.call_args, mock_mem.search.call_args):
         assert "user_id" not in call.kwargs
-        assert call.kwargs["filters"] == {"user_id": "test_user"}
+        assert call.kwargs["filters"]["user_id"] == "test_user"
+
+
+def test_search_filters_quarantined_in_the_query(mock_mem):
+    """``ne True``, not ``eq False``: older entries have no quarantined key."""
+    store_module.search("anything", "test_user")
+    assert mock_mem.search.call_args.kwargs["filters"] == {
+        "user_id": "test_user",
+        "quarantined": {"ne": True},
+    }
+    store_module.search("anything", "test_user", include_quarantined=True)
+    assert mock_mem.search.call_args.kwargs["filters"] == {"user_id": "test_user"}
+
+
+def test_search_drops_quarantined_even_if_the_store_ignores_the_filter(mock_mem):
+    mock_mem.search.return_value = {
+        "results": [
+            {"id": "bad", "memory": "planted", "metadata": {"quarantined": True}},
+            {"id": "old", "memory": "no key", "metadata": {"kind": "fact"}},
+        ]
+    }
+    assert [e["id"] for e in store_module.search("anything", "test_user")] == ["old"]
 
 
 class _Mem0Reads:

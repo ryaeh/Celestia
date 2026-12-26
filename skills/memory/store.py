@@ -340,12 +340,18 @@ def search(
     """Semantic search. Quarantined entries are excluded unless asked for —
     they must never reach the model's context before the user approves them."""
     m = _get_memory()
+    scope = _scope(user_id)
+    if not include_quarantined:
+        # Filter in the query, so quarantined matches can't use up the top_k slots.
+        # "ne True", not "eq False": older entries have no quarantined key.
+        scope["filters"]["quarantined"] = {"ne": True}
     try:
-        raw = m.search(query, **_scope(user_id), top_k=limit)
+        raw = m.search(query, **scope, top_k=limit)
         items = raw.get("results", raw) if isinstance(raw, dict) else raw
         if not isinstance(items, list):
             return []
         out = [_entry_from_item(it) for it in items if _extract_text(it)]
+        # Second safety layer, in case the store ignores the filter.
         return out if include_quarantined else [e for e in out if not e["quarantined"]]
     except Exception as e:
         _log.error("memory search failed: %s", e)
