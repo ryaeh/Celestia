@@ -20,6 +20,10 @@ Roadmap for upcoming work: [`docs/project/roadmap.md`](docs/project/roadmap.md).
   `mem0ai>=2.2,<3`, read failures logged to `data/logs/errors.log`, and existing
   float-timestamp entries are repaired in place on first load. Test runs no longer
   write to the real `errors.log`.
+- **Memory reads ignored their limit.** mem0 2.x silently drops `limit=` and returns
+  its default of 20, so the Memory page, edit/delete/approve and the decay sweep
+  saw at most 20 entries, and chat recall ranked up to 20 hits instead of 6. Reads
+  now pass `top_k=`.
 
 ### Security
 - **Memory-poisoning defense (T04, #121).** Every memory records its origin

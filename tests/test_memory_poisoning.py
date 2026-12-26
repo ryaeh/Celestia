@@ -40,13 +40,13 @@ class FakeMem:
         self.rows[mid] = {"id": mid, "memory": content, "metadata": dict(metadata), "user_id": user_id}
         return {"results": [self.rows[mid]]}
 
-    # Read signatures mirror mem0 2.x: scope via filters=, no top-level user_id.
-    def get_all(self, *, filters, limit=100):
+    # Read signatures mirror mem0 2.x: scope via filters=, cap via top_k= (not limit=).
+    def get_all(self, *, filters, top_k=20):
         uid = filters["user_id"]
-        return {"results": [r for r in self.rows.values() if r["user_id"] == uid][:limit]}
+        return {"results": [r for r in self.rows.values() if r["user_id"] == uid][:top_k]}
 
-    def search(self, query, *, filters, limit=5):
-        return self.get_all(filters=filters, limit=limit)
+    def search(self, query, *, filters, top_k=20):
+        return self.get_all(filters=filters, top_k=top_k)
 
     def update(self, memory_id, text):
         self.rows[memory_id]["memory"] = text

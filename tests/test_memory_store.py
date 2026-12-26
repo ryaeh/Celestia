@@ -150,6 +150,54 @@ def test_reads_scope_by_filters_not_top_level_user_id(mock_mem):
         assert call.kwargs["filters"] == {"user_id": "test_user"}
 
 
+class _Mem0Reads:
+    """Read side of mem0 2.x as it really behaves: ``top_k`` caps the results
+    (default 20) and an unknown ``limit=`` is swallowed by **kwargs."""
+
+    def __init__(self, n: int) -> None:
+        self.rows = [
+            {"id": f"m{i}", "memory": f"fact number {i}", "metadata": {"kind": "fact"}}
+            for i in range(n)
+        ]
+
+    def get_all(self, *, filters=None, top_k=20, **kwargs):
+        return {"results": self.rows[:top_k]}
+
+    def search(self, query, *, filters=None, top_k=20, **kwargs):
+        return {"results": self.rows[:top_k]}
+
+
+def test_reads_cap_with_top_k_never_limit(mock_mem):
+    """mem0 2.x ignores limit= without an error, so passing it is a silent bug."""
+    get_all_entries("test_user", limit=100)
+    store_module.search("anything", "test_user", limit=6)
+    store_module._find_entry("no-such-id")  # falls through every known user
+
+    get_all_calls = mock_mem.get_all.call_args_list
+    assert get_all_calls[0].kwargs["top_k"] == 100
+    assert [c.kwargs["top_k"] for c in get_all_calls[1:]] == [200] * len(store_module._known_user_ids())
+    assert mock_mem.search.call_args.kwargs["top_k"] == 6
+    for call in get_all_calls + mock_mem.search.call_args_list:
+        assert "limit" not in call.kwargs
+
+
+def test_get_all_entries_lists_more_than_mem0_default(monkeypatch):
+    monkeypatch.setattr(store_module, "_memory", _Mem0Reads(25))
+    assert len(get_all_entries("test_user")) == 25
+
+
+def test_find_entry_reaches_past_mem0_default(monkeypatch):
+    """Edit/delete/approve look entries up here; the 25th must be findable."""
+    monkeypatch.setattr(store_module, "_memory", _Mem0Reads(25))
+    _, entry = store_module._find_entry("m24")
+    assert entry is not None and entry["id"] == "m24"
+
+
+def test_search_returns_at_most_limit(monkeypatch):
+    monkeypatch.setattr(store_module, "_memory", _Mem0Reads(25))
+    assert len(store_module.search("fact", "test_user", limit=6)) == 6
+
+
 # ---------------------------------------------------------------------------
 # _repair_float_timestamps()
 # ---------------------------------------------------------------------------

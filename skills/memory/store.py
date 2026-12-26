@@ -117,7 +117,10 @@ def _now_iso() -> str:
 
 
 def _scope(user_id: str) -> dict[str, Any]:
-    """Entity scope for mem0 2.x reads (top-level ``user_id=`` is rejected)."""
+    """Entity scope for mem0 2.x reads (top-level ``user_id=`` is rejected).
+
+    Cap reads with ``top_k=``: mem0 2.x silently ignores ``limit=`` and returns
+    its default of 20."""
     return {"filters": {"user_id": user_id}}
 
 
@@ -223,7 +226,7 @@ def _entry_from_item(item: dict) -> dict[str, Any]:
 def get_all_entries(user_id: str, limit: int = 100) -> list[dict[str, Any]]:
     m = _get_memory()
     try:
-        raw = m.get_all(**_scope(user_id), limit=limit)
+        raw = m.get_all(**_scope(user_id), top_k=limit)
         items = raw.get("results", raw) if isinstance(raw, dict) else raw
         if not isinstance(items, list):
             return []
@@ -334,7 +337,7 @@ def search(
     they must never reach the model's context before the user approves them."""
     m = _get_memory()
     try:
-        raw = m.search(query, **_scope(user_id), limit=limit)
+        raw = m.search(query, **_scope(user_id), top_k=limit)
         items = raw.get("results", raw) if isinstance(raw, dict) else raw
         if not isinstance(items, list):
             return []
@@ -403,7 +406,7 @@ def _find_entry(memory_id: str) -> tuple[str | None, dict[str, Any] | None]:
     m = _get_memory()
     for uid in _known_user_ids():
         try:
-            raw = m.get_all(**_scope(uid), limit=200)
+            raw = m.get_all(**_scope(uid), top_k=200)
             items = raw.get("results", raw) if isinstance(raw, dict) else raw
             if isinstance(items, list):
                 for it in items:
