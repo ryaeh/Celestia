@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import re
 import threading
 import time
@@ -71,6 +72,9 @@ def _get_memory():
     if _memory is None:
         with _lock:
             if _memory is None:
+                # mem0 reads this once, at import, and defaults to sending usage
+                # events to PostHog. setdefault: an explicit env/.env value wins.
+                os.environ.setdefault("MEM0_TELEMETRY", "False")
                 from mem0 import Memory
                 from pathlib import Path
                 from celestia_core.config import ROOT, get

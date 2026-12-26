@@ -26,6 +26,9 @@ Roadmap for upcoming work: [`docs/project/roadmap.md`](docs/project/roadmap.md).
   now pass `top_k=`.
 
 ### Security
+- **mem0 telemetry is off by default.** mem0 reports usage to PostHog unless
+  `MEM0_TELEMETRY` is set before it is imported; Celestia now sets it to `False`.
+  An explicit value in the environment or `.env` still wins.
 - **Memory-poisoning defense (T04, #121).** Every memory records its origin
   (`user` / `assistant` / `consolidation` / `screen` / `tool:<name>`). In a turn
   that read untrusted content (file, web page, clipboard, MCP), `memory_add` is

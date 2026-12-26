@@ -4,6 +4,8 @@ The mem0 Memory object is mocked so no Ollama embedding calls or Chroma disk
 operations are performed.  We test only the Python-level logic in store.py.
 """
 
+import sys
+
 import pytest
 from unittest.mock import MagicMock
 
@@ -196,6 +198,48 @@ def test_find_entry_reaches_past_mem0_default(monkeypatch):
 def test_search_returns_at_most_limit(monkeypatch):
     monkeypatch.setattr(store_module, "_memory", _Mem0Reads(25))
     assert len(store_module.search("fact", "test_user", limit=6)) == 6
+
+
+# ---------------------------------------------------------------------------
+# mem0 telemetry
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def import_fake_mem0(monkeypatch, tmp_path):
+    """Load the store against a stub mem0 package that, like the real one, reads
+    MEM0_TELEMETRY once at import. Returns the value mem0 saw."""
+    (tmp_path / "mem0").mkdir()
+    (tmp_path / "mem0" / "__init__.py").write_text(
+        "import os\n"
+        "from unittest.mock import MagicMock\n"
+        "SEEN = os.environ.get('MEM0_TELEMETRY')\n"
+        "Memory = MagicMock()\n",
+        encoding="utf-8",
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    for name in [n for n in sys.modules if n == "mem0" or n.startswith("mem0.")]:
+        monkeypatch.delitem(sys.modules, name)
+    # set-then-delete so monkeypatch also undoes what the store/import adds.
+    monkeypatch.setitem(sys.modules, "mem0", None)
+    monkeypatch.delitem(sys.modules, "mem0")
+    monkeypatch.setenv("MEM0_TELEMETRY", "placeholder")
+    monkeypatch.delenv("MEM0_TELEMETRY")
+    monkeypatch.setattr(store_module, "_memory", None)
+
+    def load():
+        store_module._get_memory()
+        return sys.modules["mem0"].SEEN
+
+    return load
+
+
+def test_mem0_telemetry_off_before_first_import(import_fake_mem0):
+    assert import_fake_mem0() == "False"
+
+
+def test_mem0_telemetry_explicit_setting_wins(import_fake_mem0, monkeypatch):
+    monkeypatch.setenv("MEM0_TELEMETRY", "True")
+    assert import_fake_mem0() == "True"
 
 
 # ---------------------------------------------------------------------------
