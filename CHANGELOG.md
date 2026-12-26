@@ -10,7 +10,26 @@ Roadmap for upcoming work: [`docs/project/roadmap.md`](docs/project/roadmap.md).
 
 ## Unreleased
 
+### Fixed
+- **Long-term memory recall was silently broken.** Memories were saved but never
+  read back: `add()` wrote `created_at` as a float into the mem0 payload, where
+  mem0 (>= 1.0.11) expects an ISO string, so every `get_all`/`search` raised and
+  `store.py` swallowed it — empty Memory page, nothing injected into chat. A fresh
+  install also pulled mem0 2.x (`mem0ai>=1.0` was unpinned), which rejects
+  top-level `user_id=`. Now: ISO timestamps, `filters={"user_id": …}` reads,
+  `mem0ai>=2.2,<3`, read failures logged to `data/logs/errors.log`, and existing
+  float-timestamp entries are repaired in place on first load. Test runs no longer
+  write to the real `errors.log`.
+- **Memory reads ignored their limit.** mem0 2.x silently drops `limit=` and returns
+  its default of 20, so the Memory page, edit/delete/approve and the decay sweep
+  saw at most 20 entries, and chat recall ranked up to 20 hits instead of 6. Reads
+  now pass `top_k=`, and chat recall filters quarantined entries out in the query
+  so they can't use up the 6 slots.
+
 ### Security
+- **mem0 telemetry is off by default.** mem0 reports usage to PostHog unless
+  `MEM0_TELEMETRY` is set before it is imported; Celestia now sets it to `False`.
+  An explicit value in the environment or `.env` still wins.
 - **Memory-poisoning defense (T04, #121).** Every memory records its origin
   (`user` / `assistant` / `consolidation` / `screen` / `tool:<name>`). In a turn
   that read untrusted content (file, web page, clipboard, MCP), `memory_add` is
