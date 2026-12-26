@@ -11,6 +11,13 @@ Revision 2 (2026-12-25, owner's requests):
 - corrects the competitor picture (Off Grid AI Desktop Pro)
 - rebuilds the calendar (§7)
 
+Revision 3 (2026-12-26, owner's requests):
+- adds small screen-reading fixes after M0 (§5)
+- adds remote Ollama support and screen questions in the tool-call eval to M1
+- adds model-requested screenshots after M2
+
+None of these are in the §5 week estimates or the §7 calendar yet.
+
 Planning assumptions: one developer, 5–8 h/week (estimates use ~6 h = one "week"); RTX 4090 24 GB,
 with a working 12 GB profile for every feature; English first, Turkish only where cheap; GitHub
 Issues only. The baseline is the Nov 2026 re-plan (PR #149, approved but unmerged), so its task IDs
@@ -200,6 +207,17 @@ M3 shrinks from 6 to 5 weeks because its spike and safeguards move into M0.5.
   5. No branch holds finished, unmerged work.
 - **Tasks:** §11.
 
+### After M0 — small fixes
+
+Found in daily use. Each is one small PR; none blocks M0.5.
+
+| | Problem | Fix |
+|---|---|---|
+| a | Asked "can you see my screen?", chat wrongly blames safe/armed mode. | Answer by pointing to the camera button or Ctrl+Alt+Space. |
+| b | In-app capture photographs Celestia itself. | Hide Celestia's window before capturing. "Active window" means the window that had focus before Celestia. |
+| c | Active-window capture is offset and cropped. | Check DPI scaling first (`skills/vision/capture.py`); the cause isn't confirmed. |
+| d | `data/vision_history` is unencrypted. It keeps the last 20 captures with no age limit. | Add retention by age and a "delete all" button. |
+
 ### M0.5 — UIA coverage spike + journal v0 (max 2 weeks)
 
 - **Goal:**
@@ -275,6 +293,13 @@ Two weeks of real use after you enable capture (runs alongside M1).
   - A **Game mode** toggle (tray, shell, hotkey; optional auto-on when another process holds the GPU,
     via `celestia_core/idle_probe.py`) unloads every Celestia model within seconds.
   - A profile switch in Settings: `desk-24` / `laptop-12` / `game`.
+- **Remote Ollama** (Celestia on the laptop, Ollama on the main PC):
+  - One host setting for every call. Today some calls use `llm.host` (mem0, preflight) and others use
+    `OLLAMA_HOST` (vision, background memory passes, model unload).
+  - GPU and idle checks (`celestia_core/gpu.py`, `celestia_core/idle_probe.py`) read the laptop, not
+    the main PC. They must describe the machine that runs the models, or report "unknown".
+  - A lost connection gives a clear message and recovers when the host is back. No hang, no lost chat
+    turn.
 - **Main files:** `evals/toolcall_eval.py`, `evals/extraction_eval.py`, new `evals/vision_eval.py` +
   `evals/vision_gold/` (25 screenshots of your own apps), new `evals/recall_eval.py` (T16-lite), new
   `evals/injection_eval.py` + `injection_gold.jsonl` (T03 v1), `celestia_core/gpu.py`, new
@@ -291,6 +316,10 @@ Two weeks of real use after you enable capture (runs alongside M1).
      baseline.
   4. Game mode drops Celestia's GPU memory to ≤ 0.3 GB within 10 s (measured with `nvidia-smi`).
   5. The `laptop-12` profile peaks at ≤ 10 GB during a chat + screenshot turn.
+  6. With Ollama on another machine, every model call goes to the configured host (test), and dropping
+     the connection mid-chat shows a clear error and keeps the session.
+  7. The tool-call eval includes screen questions ("can you see my screen?", "what's on my screen?"),
+     with a recorded baseline.
 
 ### M2 — Trust core
 
@@ -317,6 +346,14 @@ Two weeks of real use after you enable capture (runs alongside M1).
   4. Read-screen text arrives wrapped as untrusted (test).
   5. MXC spike result: a PowerShell write outside the workspace fails inside the container, or a
      written no-go.
+
+### After M2 — the model can ask for a screenshot
+
+- The model may request a screenshot when a question needs one. It never captures by itself.
+- Every request shows M2's approval card, with **approval each time**: no "always allow", in any mode.
+- The screenshot's text is untrusted, like any other screen content.
+- **Depends on:** M2's approval card, small fixes b and c above, and M1's screen questions in the
+  tool-call eval.
 
 ### M3 — Journal v1: "Where was I?" (only if G1 = go)
 
